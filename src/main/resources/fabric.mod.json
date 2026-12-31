@@ -1,30 +1,30 @@
 {
 	"schemaVersion": 1,
-	"id": "integrated-server-debug-info-port",
+	"id": "f3-server-sync",
 	"version": "${mod_version}",
-	"name": "Integrated Server Debug Info Port",
+	"name": "F3 Server Sync",
 	"description": "Synchronizes integrated-server-only F3 debug information from a server to clients.",
 	"authors": [
 		"ZnianXgang"
 	],
 	"contact": {
-		"homepage": "https://github.com/ZnianXgang/integrated-server-debug-info-port",
-		"issues": "https://github.com/ZnianXgang/integrated-server-debug-info-port/issues",
-		"sources": "https://github.com/ZnianXgang/integrated-server-debug-info-port"
+		"homepage": "https://github.com/ZnianXgang/f3-server-sync",
+		"issues": "https://github.com/ZnianXgang/f3-server-sync/issues",
+		"sources": "https://github.com/ZnianXgang/f3-server-sync"
 	},
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"me.znianxgang.integratedserverdebuginfoport.IntegratedServerDebugInfoPort"
+			"me.znianxgang.f3serversync.F3ServerSync"
 		],
 		"client": [
-			"me.znianxgang.integratedserverdebuginfoport.client.IntegratedServerDebugInfoPortClient"
+			"me.znianxgang.f3serversync.client.F3ServerSyncClient"
 		]
 	},
 	"mixins": [
 		{
-			"config": "integrated-server-debug-info-port.client.mixins.json",
+			"config": "f3-server-sync.client.mixins.json",
 			"environment": "client"
 		}
 	],

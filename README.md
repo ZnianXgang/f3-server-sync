@@ -1,6 +1,6 @@
-# Integrated Server Debug Info Port
+# F3 Server Sync
 
-Integrated Server Debug Info Port is a Fabric mod that makes integrated-server-only F3 debug information available to remote clients. The server samples the requested values and sends them to clients that install the mod; clients then render those values in the existing vanilla debug entries.
+F3 Server Sync is a Fabric mod that makes integrated-server-only F3 debug information available to remote clients. The server samples the requested values and sends them to clients that install the mod; clients then render those values in the existing vanilla debug entries.
 
 ## Features
 
@@ -75,10 +75,10 @@ The mod has no separate configuration file. Enable or disable entries directly t
 
 | Payload ID | Direction | Purpose |
 |---|---|---|
-| `integrated-server-debug-info-port:debug_handshake` | Client to server | Announces the client's protocol version before a subscription is negotiated. |
-| `integrated-server-debug-info-port:debug_handshake_response` | Server to client | Returns the server's protocol version and whether the client's handshake was accepted. |
-| `integrated-server-debug-info-port:debug_request` | Client to server | Subscription, camera position, player center chunk, and enabled-entry bitmask. |
-| `integrated-server-debug-info-port:debug_snapshot` | Server to client | Protocol version, optional sections selected by the request bitmask, and all values needed to render the enabled entries. |
+| `f3-server-sync:debug_handshake` | Client to server | Announces the client's protocol version before a subscription is negotiated. |
+| `f3-server-sync:debug_handshake_response` | Server to client | Returns the server's protocol version and whether the client's handshake was accepted. |
+| `f3-server-sync:debug_request` | Client to server | Subscription, camera position, player center chunk, and enabled-entry bitmask. |
+| `f3-server-sync:debug_snapshot` | Server to client | Protocol version, optional sections selected by the request bitmask, and all values needed to render the enabled entries. |
 
 Before any snapshot request, the client and server must agree on the protocol version; a mismatch is answered and the client disables synchronization for that connection. Snapshots still carry a protocol version and defensive copies of every array and list. The encoder caps generation facts at 64 and truncates strings to the same limits used by the decoder; snapshots with invalid fixed-size sections are rejected before a packet is sent. The decoder checks optional-section counts, grid lengths, mob-category count bounds, and the fixed chunk-debug area size.
 
@@ -110,26 +110,26 @@ Artifacts are written to `build/libs/`; install the jar without the `-sources` s
 ## Project structure
 
 ```text
-integrated-server-debug-info-port/
+f3-server-sync/
 +-- build.gradle.kts
 +-- gradle.properties
 +-- settings.gradle.kts
 +-- gradle/wrapper/
 +-- src/
 |   +-- main/
-|   |   +-- java/me/znianxgang/integratedserverdebuginfoport/
-|   |   |   +-- IntegratedServerDebugInfoPort.java
+|   |   +-- java/me/znianxgang/f3serversync/
+|   |   |   +-- F3ServerSync.java
 |   |   |   +-- debug/
 |   |   +-- resources/
 |   |       +-- fabric.mod.json
 |   +-- client/
-|   |   +-- java/me/znianxgang/integratedserverdebuginfoport/client/
-|   |   |   +-- IntegratedServerDebugInfoPortClient.java
+|   |   +-- java/me/znianxgang/f3serversync/client/
+|   |   |   +-- F3ServerSyncClient.java
 |   |   |   +-- debug/
 |   |   |   +-- mixin/
-|   |   +-- resources/integrated-server-debug-info-port.client.mixins.json
+|   |   +-- resources/f3-server-sync.client.mixins.json
 |   +-- test/
-|       +-- java/me/znianxgang/integratedserverdebuginfoport/debug/DebugCodecTest.java
+|       +-- java/me/znianxgang/f3serversync/debug/DebugCodecTest.java
 +-- LICENSE
 +-- README.md
 ```

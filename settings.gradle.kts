@@ -12,4 +12,4 @@ pluginManagement {
 	}
 }
 
-rootProject.name = "integrated-server-debug-info-port"
+rootProject.name = "f3-server-sync"

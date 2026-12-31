@@ -8,7 +8,7 @@ loom {
 	splitEnvironmentSourceSets()
 
 	mods {
-		register("integrated-server-debug-info-port") {
+		register("f3-server-sync") {
 			sourceSet(sourceSets.main.get())
 			sourceSet(sourceSets.getByName("client"))
 		}
@@ -56,16 +56,16 @@ tasks.jar {
 
 tasks.register<JavaExec>("codecTest") {
 	group = "verification"
-	description = "Runs the debug info port snapshot codec round-trip test."
+	description = "Runs the F3 Server Sync snapshot codec round-trip test."
 	classpath = sourceSets["test"].runtimeClasspath
-	mainClass.set("me.znianxgang.integratedserverdebuginfoport.debug.DebugCodecTest")
+	mainClass.set("me.znianxgang.f3serversync.debug.DebugCodecTest")
 }
 
 tasks.register<JavaExec>("logicTest") {
 	group = "verification"
-	description = "Runs the debug info port request logic checks."
+	description = "Runs the F3 Server Sync request logic checks."
 	classpath = sourceSets["test"].runtimeClasspath
-	mainClass.set("me.znianxgang.integratedserverdebuginfoport.debug.DebugLogicTest")
+	mainClass.set("me.znianxgang.f3serversync.debug.DebugLogicTest")
 }
 
 tasks.check {
