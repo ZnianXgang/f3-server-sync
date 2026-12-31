@@ -1,0 +1,36 @@
+{
+	"schemaVersion": 1,
+	"id": "integrated-server-debug-info-port",
+	"version": "${mod_version}",
+	"name": "Integrated Server Debug Info Port",
+	"description": "Synchronizes integrated-server-only F3 debug information from a server to clients.",
+	"authors": [
+		"ZnianXgang"
+	],
+	"contact": {
+		"homepage": "https://github.com/ZnianXgang/integrated-server-debug-info-port",
+		"issues": "https://github.com/ZnianXgang/integrated-server-debug-info-port/issues",
+		"sources": "https://github.com/ZnianXgang/integrated-server-debug-info-port"
+	},
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"me.znianxgang.integratedserverdebuginfoport.IntegratedServerDebugInfoPort"
+		],
+		"client": [
+			"me.znianxgang.integratedserverdebuginfoport.client.IntegratedServerDebugInfoPortClient"
+		]
+	},
+	"mixins": [
+		{
+			"config": "integrated-server-debug-info-port.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"minecraft": "${minecraft_version_depends}",
+		"fabricloader": ">=${fabric_loader_version}",
+		"fabric-api": ">=${fabric_api_version}"
+	}
+}
