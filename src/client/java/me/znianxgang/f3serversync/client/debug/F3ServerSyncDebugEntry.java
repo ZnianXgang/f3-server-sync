@@ -8,6 +8,7 @@ import me.znianxgang.f3serversync.debug.ServerDebugSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugEntryCategory;
 import net.minecraft.client.gui.components.debug.DebugFact;
+import net.minecraft.client.gui.components.debug.DebugGroup;
 import net.minecraft.client.gui.components.debug.DebugGroups;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
@@ -52,11 +53,14 @@ public final class F3ServerSyncDebugEntry implements DebugScreenEntry {
 		ServerDebugSnapshot snapshot = F3ServerSyncClientRuntime.snapshot(serverOrClientLevel);
 		boolean hasSnapshot = snapshot != null && (snapshot.flags() & this.flag) != 0;
 
-		switch (this.kind) {
+			switch (this.kind) {
 			case CHUNK_SOURCE_STATS -> {
 				this.original.display(displayer, serverOrClientLevel, clientChunk, serverChunk);
 				if (hasSnapshot) {
 					addServerChunkSource(displayer, snapshot);
+				} else if (F3ServerSyncClientRuntime.isHandshakeAccepted()) {
+					addWaitingFact(displayer, DebugGroups.PERFORMANCE_IMPACTORS, "Server Chunks");
+					addWaitingFact(displayer, DebugGroups.PERFORMANCE_IMPACTORS, "Server Entities");
 				}
 			}
 			case POSITION -> {
@@ -74,13 +78,42 @@ public final class F3ServerSyncDebugEntry implements DebugScreenEntry {
 			}
 			default -> {
 				if (!hasSnapshot) {
-					this.original.display(displayer, serverOrClientLevel, clientChunk, serverChunk);
+					if (F3ServerSyncClientRuntime.isHandshakeAccepted()) {
+						displayPlaceholder(displayer);
+					} else {
+						this.original.display(displayer, serverOrClientLevel, clientChunk, serverChunk);
+					}
 					return;
 				}
 
 				displayWithSnapshot(displayer, minecraft, snapshot, clientChunk);
 			}
 		}
+	}
+
+	/// Keeps the snapshot-backed groups and lines in place between handshake acceptance and the first snapshot.
+	private void displayPlaceholder(DebugScreenDisplayer displayer) {
+		switch (this.kind) {
+			case GENERATION -> addWaitingFact(displayer, DebugGroups.CHUNK_GENERATION, "Chunk Generation");
+			case LOAD_STATUS -> addWaitingFact(displayer, DebugGroups.CHUNK_GENERATION, "Chunk Load Status");
+			case SPAWN_COUNTS -> {
+				addWaitingFact(displayer, DebugGroups.SPAWN_COUNTS, "Chunks");
+				for (MobCategory category : MobCategory.values()) {
+					addWaitingFact(displayer, DebugGroups.SPAWN_COUNTS, category.getDebugName());
+				}
+			}
+			case LOCAL_DIFFICULTY -> addWaitingFact(displayer, DebugGroups.MISC, "Local Difficulty");
+			case HEIGHTMAP -> {
+				for (Heightmap.Types type : Heightmap.Types.values()) {
+					addWaitingFact(displayer, DebugGroups.HEIGHTMAP, HEIGHTMAP_NAMES.get(type));
+				}
+			}
+			default -> throw new IllegalStateException("Unexpected F3 Server Sync placeholder kind: " + this.kind);
+		}
+	}
+
+	private static void addWaitingFact(DebugScreenDisplayer displayer, DebugGroup group, String name) {
+		displayer.addFactToGroup(group, name, fact -> fact.value("..."));
 	}
 
 	private void displayWithSnapshot(
@@ -223,38 +256,51 @@ public final class F3ServerSyncDebugEntry implements DebugScreenEntry {
 
 	private static void displayTps(DebugScreenDisplayer displayer, Minecraft minecraft, ServerDebugSnapshot snapshot) {
 		ClientPacketListener listener = minecraft.getConnection();
-		if (listener == null) {
+		if (listener == null || listener.serverBrand() == null) {
 			return;
 		}
 
-		String serverBrand = listener.serverBrand();
-		if (!snapshot.integrated() && serverBrand == null) {
-			return;
-		}
+		displayTps(
+				displayer,
+				listener,
+				listener.serverBrand(),
+				snapshot.frozen(),
+				snapshot.steppingForward(),
+				snapshot.sprinting(),
+				snapshot.smoothedTickMs(),
+				snapshot.targetTickMs()
+		);
+	}
 
+	private static void displayTps(
+			DebugScreenDisplayer displayer,
+			ClientPacketListener listener,
+			String serverBrand,
+			boolean frozen,
+			boolean steppingForward,
+			boolean sprinting,
+			float smoothedTickMs,
+			float targetTickMs
+	) {
 		Connection connection = listener.getConnection();
 		float averageSentPackets = connection.getAverageSentPackets();
 		float averageReceivedPackets = connection.getAverageReceivedPackets();
 		displayer.addFactToGroup(DebugGroups.MISC, "Server", fact -> {
 			String runStatus = "";
-			if (snapshot.steppingForward()) {
+			if (steppingForward) {
 				runStatus = "frozen - stepping";
-			} else if (snapshot.frozen()) {
+			} else if (frozen) {
 				runStatus = "frozen";
 			}
 
-			if (snapshot.sprinting()) {
+			if (sprinting) {
 				runStatus = "sprinting";
 			}
 
-			String target = snapshot.sprinting() ? "-" : String.format(Locale.ROOT, "%.1f", snapshot.targetTickMs());
-			if (snapshot.integrated()) {
-				fact.value("Integrated");
-			} else {
-				fact.text("\"").value(serverBrand).text("\"");
-			}
+			String target = sprinting ? "-" : String.format(Locale.ROOT, "%.1f", targetTickMs);
+			fact.text("\"").value(serverBrand).text("\"");
 			fact.text(" @ ")
-					.formattedValue("%.1f", snapshot.smoothedTickMs())
+					.formattedValue("%.1f", smoothedTickMs)
 					.text("/")
 					.value(target)
 					.text(" ms");

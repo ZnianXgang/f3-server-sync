@@ -2,7 +2,7 @@ package me.znianxgang.f3serversync.debug;
 
 /// Shared constants for the debug snapshot protocol.
 public final class DebugSync {
-	public static final int PROTOCOL_VERSION = 1;
+	public static final int PROTOCOL_VERSION = 2;
 
 	public static final int FLAG_GENERATION = 1;
 	public static final int FLAG_LOAD_STATUS = 1 << 1;
@@ -25,6 +25,8 @@ public final class DebugSync {
 
 	/// Unchanged F3 views refresh every 4 ticks; changed views request immediately, subject to the server limit.
 	public static final int REQUEST_INTERVAL_TICKS = 4;
+	/// While F3 is closed, keep overlay entries subscribed at a lower rate so opening F3 starts with a fresh snapshot.
+	public static final int PREFETCH_INTERVAL_TICKS = 20;
 	public static final long SNAPSHOT_MAX_AGE_MS = 5_000L;
 	public static final long SERVER_MIN_REQUEST_INTERVAL_MS = 50L;
 	public static final long HANDSHAKE_TIMEOUT_MS = 5_000L;

@@ -35,7 +35,6 @@ public final class ServerDebugSampler {
 		ServerChunkCache chunkSource = level.getChunkSource();
 		LevelChunk serverChunk = chunkSource.getChunkNow(cameraPos.getX() >> 4, cameraPos.getZ() >> 4);
 
-		boolean integrated = !server.isDedicatedServer();
 		boolean frozen = false;
 		boolean steppingForward = false;
 		boolean sprinting = false;
@@ -168,7 +167,6 @@ public final class ServerDebugSampler {
 				cameraPos.immutable(),
 				centerChunk,
 				flags,
-				integrated,
 				frozen,
 				steppingForward,
 				sprinting,

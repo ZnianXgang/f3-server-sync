@@ -1,7 +1,13 @@
 name: Build and Release
 
-# Build every push/PR. On main, create a release for the Gradle project
-# version only when no GitHub release with that exact tag exists yet.
+# Build every push/PR. On main, publish the Gradle project version to
+# GitHub Releases, Modrinth, and CurseForge only when no GitHub release
+# with that exact tag exists yet.
+#
+# Publishing configuration (repository settings):
+#   Variables: MODRINTH_PROJECT_ID, CURSEFORGE_PROJECT_ID
+#   Secrets:   MODRINTH_TOKEN, CURSEFORGE_TOKEN
+# GitHub Releases uses the workflow's GITHUB_TOKEN.
 
 on:
   push:
@@ -67,27 +73,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  release:
-    name: Release
+  publish:
+    name: Publish
     needs: build
     if: >-
       github.event_name != 'pull_request'
       && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
-    outputs:
-      created: ${{ steps.publish.outputs.created }}
     steps:
-      - name: Download build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: mod-${{ needs.build.outputs.version }}
-          path: dist
-
-      - name: Create GitHub release when the version is new
-        id: publish
+      - name: Check whether this version is new
+        id: check
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,26 +97,87 @@ jobs:
           # The tag is the exact Gradle project version, e.g. 1.0.0+mc26.4.1.
           if gh release view "$VERSION" >/dev/null 2>&1; then
             echo "Release $VERSION already exists; skipping."
-            echo "created=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
           fi
 
-          shopt -s nullglob
-          assets=(dist/*.jar)
-          if [ ${#assets[@]} -eq 0 ]; then
-            echo "::error::No jar files were found in the build artifact."
+      - name: Download build artifacts
+        if: steps.check.outputs.should_publish == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: mod-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Validate publishing configuration
+        if: steps.check.outputs.should_publish == 'true'
+        shell: bash
+        env:
+          MODRINTH_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+          CURSEFORGE_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          missing=()
+          [ -n "${MODRINTH_ID:-}" ] || missing+=("variable MODRINTH_PROJECT_ID")
+          [ -n "${CURSEFORGE_ID:-}" ] || missing+=("variable CURSEFORGE_PROJECT_ID")
+          [ -n "${MODRINTH_TOKEN:-}" ] || missing+=("secret MODRINTH_TOKEN")
+          [ -n "${CURSEFORGE_TOKEN:-}" ] || missing+=("secret CURSEFORGE_TOKEN")
+
+          if [ ${#missing[@]} -ne 0 ]; then
+            printf '::error::Missing publishing configuration: %s\n' "${missing[*]}"
             exit 1
           fi
 
-          gh release create "$VERSION" "${assets[@]}" \
-            --title "$VERSION" \
-            --target "$GITHUB_SHA" \
-            --generate-notes
+      - name: Build changelog for Modrinth and CurseForge
+        id: changelog
+        if: steps.check.outputs.should_publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
 
-          echo "created=true" >> "$GITHUB_OUTPUT"
+          previous="$(
+            gh api "repos/${GH_REPO}/releases/latest" --jq '.tag_name' 2>/dev/null || true
+          )"
+          if [ -n "$previous" ]; then
+            compare_url="https://github.com/${GH_REPO}/compare/${previous}...${VERSION}"
+          else
+            compare_url="https://github.com/${GH_REPO}/commits/${VERSION}"
+          fi
 
-  # Extension point for future CurseForge/Modrinth publishing:
-  # add jobs with `needs: release` and guard them with
-  # `needs.release.outputs.created == 'true'`. They can download the
-  # `mod-${{ needs.build.outputs.version }}` artifact from this run. For
-  # those platforms, upload only the mod jar (not the `-sources.jar`).
+          echo "changelog=Full Changelog: ${compare_url}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to GitHub, Modrinth, and CurseForge
+        if: steps.check.outputs.should_publish == 'true'
+        uses: Kira-NT/mc-publish@v3
+        with:
+          # Only the mod jar goes to Modrinth and CurseForge; GitHub also gets
+          # the sources jar that the build artifact contains.
+          files: 'dist/!(*-@(dev|sources|javadoc)).jar'
+          github-files: |
+            dist/!(*-@(dev|sources|javadoc)).jar
+            dist/*-@(dev|sources|javadoc).jar
+          name: F3 Server Sync ${{ needs.build.outputs.version }}
+          version: ${{ needs.build.outputs.version }}
+          version-type: release
+          loaders: |
+            fabric
+          # Keep the x-range in sync with minecraft_version_depends in gradle.properties.
+          game-versions: |
+            26.4.x
+          github-tag: ${{ needs.build.outputs.version }}
+          github-commitish: ${{ github.sha }}
+          github-generate-changelog: true
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-changelog: ${{ steps.changelog.outputs.changelog }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          curseforge-changelog: ${{ steps.changelog.outputs.changelog }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}

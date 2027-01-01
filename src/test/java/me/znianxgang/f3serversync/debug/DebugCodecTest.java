@@ -38,7 +38,6 @@ public final class DebugCodecTest {
 				new BlockPos(12, 70, -34),
 				ChunkPos.pack(1, -2),
 				DebugSync.ALL_FLAGS,
-				false,
 				true,
 				true,
 				true,
@@ -66,7 +65,6 @@ public final class DebugCodecTest {
 		check(actual.cameraPos().equals(expected.cameraPos()), "camera position");
 		check(actual.centerChunk() == expected.centerChunk(), "center chunk");
 		check(actual.flags() == expected.flags(), "flags");
-		check(actual.integrated() == expected.integrated(), "integrated flag");
 		check(actual.frozen() == expected.frozen(), "frozen flag");
 		check(actual.steppingForward() == expected.steppingForward(), "stepping flag");
 		check(actual.sprinting() == expected.sprinting(), "sprinting flag");
@@ -95,7 +93,6 @@ public final class DebugCodecTest {
 				new BlockPos(0, 64, 0),
 				ChunkPos.pack(0, 0),
 				DebugSync.FLAG_TPS | DebugSync.FLAG_CHUNK_SOURCE | DebugSync.FLAG_POSITION,
-				true,
 				false,
 				false,
 				true,
@@ -120,7 +117,6 @@ public final class DebugCodecTest {
 
 		ServerDebugSnapshot actual = roundTrip(expected);
 		check(actual.flags() == expected.flags(), "sparse flags");
-		check(actual.integrated() == expected.integrated(), "sparse integrated");
 		check(actual.sprinting() == expected.sprinting(), "sparse sprinting");
 		check(actual.targetTickMs() == expected.targetTickMs(), "sparse target tick time");
 		check(actual.serverChunks() == expected.serverChunks(), "sparse server chunks");
@@ -149,7 +145,6 @@ public final class DebugCodecTest {
 				new BlockPos(1, 64, 1),
 				ChunkPos.pack(0, 0),
 				DebugSync.FLAG_GENERATION | DebugSync.FLAG_CHUNK_SOURCE | DebugSync.FLAG_CHUNK_DEBUG_RENDERER,
-				false,
 				false,
 				false,
 				false,
@@ -201,7 +196,6 @@ public final class DebugCodecTest {
 				false,
 				false,
 				false,
-				false,
 				0.0F,
 				0.0F,
 				List.of(),
@@ -227,7 +221,6 @@ public final class DebugCodecTest {
 				new BlockPos(0, 64, 0),
 				ChunkPos.pack(0, 0),
 				DebugSync.FLAG_HEIGHTMAP,
-				false,
 				false,
 				false,
 				false,

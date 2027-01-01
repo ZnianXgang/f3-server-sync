@@ -13,6 +13,7 @@
 		"sources": "https://github.com/ZnianXgang/f3-server-sync"
 	},
 	"license": "MIT",
+	"icon": "assets/f3-server-sync/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [

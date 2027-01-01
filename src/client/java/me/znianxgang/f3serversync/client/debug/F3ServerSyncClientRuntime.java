@@ -10,8 +10,10 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
+import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -49,6 +51,7 @@ public final class F3ServerSyncClientRuntime {
 			handshakeAccepted = true;
 			handshakeRejected = false;
 			handshakeStartedAt = 0L;
+			resetOverlayLayout();
 			return;
 		}
 
@@ -56,11 +59,29 @@ public final class F3ServerSyncClientRuntime {
 		handshakeRejected = true;
 		handshakeStartedAt = 0L;
 		clearState();
+		resetOverlayLayout();
 	}
 
 	private static void accept(ServerDebugSnapshot snapshot) {
+		Minecraft client = Minecraft.getInstance();
+		ServerDebugSnapshot previous = client == null ? null : snapshot(client.level);
 		latest = snapshot;
 		latestReceivedAt = Util.getMillis();
+		if (previous == null || previous.flags() != snapshot.flags()) {
+			resetOverlayLayout();
+		}
+	}
+
+	public static boolean isHandshakeAccepted() {
+		return handshakeAccepted && !handshakeRejected;
+	}
+
+	/// Rebuilds the vanilla column layout from the current groups instead of appending groups to the previous frame's layout.
+	private static void resetOverlayLayout() {
+		Minecraft client = Minecraft.getInstance();
+		if (client != null && client.getDebugOverlay() != null) {
+			client.getDebugOverlay().clearColumnCache();
+		}
 	}
 
 	public static ServerDebugSnapshot snapshot(Level level) {
@@ -127,13 +148,14 @@ public final class F3ServerSyncClientRuntime {
 			return;
 		}
 
+		boolean activelyDisplayed = hasActiveEntries(client);
 		boolean changed = flags != lastFlags
 				|| !dimension.equals(lastDimension)
-				|| !cameraPos.equals(lastCameraPos)
-				|| centerChunk != lastCenterChunk;
-			++ticksSinceRequest;
+				|| activelyDisplayed && (!cameraPos.equals(lastCameraPos) || centerChunk != lastCenterChunk);
+		++ticksSinceRequest;
 
-		if (changed || ticksSinceRequest >= DebugSync.REQUEST_INTERVAL_TICKS) {
+		int requestInterval = activelyDisplayed ? DebugSync.REQUEST_INTERVAL_TICKS : DebugSync.PREFETCH_INTERVAL_TICKS;
+		if (changed || ticksSinceRequest >= requestInterval) {
 			ClientPlayNetworking.send(new DebugRequestPayload(dimension, cameraPos, centerChunk, flags));
 			lastFlags = flags;
 			lastDimension = dimension;
@@ -144,21 +166,41 @@ public final class F3ServerSyncClientRuntime {
 	}
 
 	private static int enabledFlags(Minecraft client) {
+		return collectFlags(client, true);
+	}
+
+	private static boolean hasActiveEntries(Minecraft client) {
+		return collectFlags(client, false) != 0;
+	}
+
+	/// Counts entries that are currently displayed, including ALWAYS_ON entries while F3 is closed.
+	private static int collectFlags(Minecraft client, boolean includePrefetchOnlyEntries) {
 		int flags = 0;
-		flags |= flag(client, DebugScreenEntries.CHUNK_GENERATION_STATS, DebugSync.FLAG_GENERATION);
-		flags |= flag(client, DebugScreenEntries.CHUNK_LOAD_STATUS, DebugSync.FLAG_LOAD_STATUS);
-		flags |= flag(client, DebugScreenEntries.ENTITY_SPAWN_COUNTS, DebugSync.FLAG_SPAWN_COUNTS);
-		flags |= flag(client, DebugScreenEntries.LOCAL_DIFFICULTY, DebugSync.FLAG_LOCAL_DIFFICULTY);
-		flags |= flag(client, DebugScreenEntries.CHUNK_SOURCE_STATS, DebugSync.FLAG_CHUNK_SOURCE);
-		flags |= flag(client, DebugScreenEntries.TPS, DebugSync.FLAG_TPS);
-		flags |= flag(client, DebugScreenEntries.PLAYER_POSITION, DebugSync.FLAG_POSITION);
-		flags |= flag(client, DebugScreenEntries.HEIGHTMAP, DebugSync.FLAG_HEIGHTMAP);
-		flags |= flag(client, DebugScreenEntries.VISUALIZE_CHUNKS_ON_SERVER, DebugSync.FLAG_CHUNK_DEBUG_RENDERER);
+		flags |= flag(client, DebugScreenEntries.CHUNK_GENERATION_STATS, DebugSync.FLAG_GENERATION, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.CHUNK_LOAD_STATUS, DebugSync.FLAG_LOAD_STATUS, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.ENTITY_SPAWN_COUNTS, DebugSync.FLAG_SPAWN_COUNTS, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.LOCAL_DIFFICULTY, DebugSync.FLAG_LOCAL_DIFFICULTY, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.CHUNK_SOURCE_STATS, DebugSync.FLAG_CHUNK_SOURCE, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.TPS, DebugSync.FLAG_TPS, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.PLAYER_POSITION, DebugSync.FLAG_POSITION, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.HEIGHTMAP, DebugSync.FLAG_HEIGHTMAP, includePrefetchOnlyEntries);
+		flags |= flag(client, DebugScreenEntries.VISUALIZE_CHUNKS_ON_SERVER, DebugSync.FLAG_CHUNK_DEBUG_RENDERER, includePrefetchOnlyEntries);
 		return flags;
 	}
 
-	private static int flag(Minecraft client, ResourceKey<DebugScreenEntry> entry, int flag) {
-		return client.debugEntries.isCurrentlyEnabled(entry) ? flag : 0;
+	private static int flag(Minecraft client, ResourceKey<DebugScreenEntry> entry, int flag, boolean includePrefetchOnlyEntries) {
+		if (client.debugEntries.isCurrentlyEnabled(entry)) {
+			return flag;
+		}
+
+		// IN_OVERLAY entries leave the enabled list while F3 is closed. Keep them subscribed so the first
+		// frame after opening F3 already has a fresh snapshot and the same layout as the integrated path.
+		if (!includePrefetchOnlyEntries || client.debugEntries.getStatus(entry) == DebugScreenEntryStatus.NEVER) {
+			return 0;
+		}
+
+		DebugScreenEntry debugEntry = BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(entry);
+		return debugEntry != null && debugEntry.isAllowed(client.showOnlyReducedInfo()) ? flag : 0;
 	}
 
 	private static void clearState() {

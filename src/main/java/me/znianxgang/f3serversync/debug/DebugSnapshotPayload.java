@@ -31,7 +31,6 @@ public record DebugSnapshotPayload(ServerDebugSnapshot snapshot) implements Cust
 		buf.writeVarInt(flags);
 
 		if ((flags & DebugSync.FLAG_TPS) != 0) {
-			buf.writeBoolean(snapshot.integrated());
 			buf.writeBoolean(snapshot.frozen());
 			buf.writeBoolean(snapshot.steppingForward());
 			buf.writeBoolean(snapshot.sprinting());
@@ -149,7 +148,6 @@ public record DebugSnapshotPayload(ServerDebugSnapshot snapshot) implements Cust
 			throw new DecoderException("Unknown F3 Server Sync flags: " + flags);
 		}
 
-		boolean integrated = false;
 		boolean frozen = false;
 		boolean steppingForward = false;
 		boolean sprinting = false;
@@ -172,7 +170,6 @@ public record DebugSnapshotPayload(ServerDebugSnapshot snapshot) implements Cust
 		List<String> chunkDebug = List.of();
 
 		if ((flags & DebugSync.FLAG_TPS) != 0) {
-			integrated = buf.readBoolean();
 			frozen = buf.readBoolean();
 			steppingForward = buf.readBoolean();
 			sprinting = buf.readBoolean();
@@ -269,7 +266,6 @@ public record DebugSnapshotPayload(ServerDebugSnapshot snapshot) implements Cust
 				cameraPos,
 				centerChunk,
 				flags,
-				integrated,
 				frozen,
 				steppingForward,
 				sprinting,

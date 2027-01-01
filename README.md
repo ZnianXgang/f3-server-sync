@@ -7,7 +7,7 @@ F3 Server Sync is a Fabric mod that makes integrated-server-only F3 debug inform
 - Server-authoritative values for the F3 entries that vanilla only fills from an integrated `ServerLevel`.
 - Works with dedicated servers and with non-host clients connected to an integrated server (for example, a LAN world).
 - Reuses the vanilla debug-entry toggles, ordering, and group layout.
-- Sends requests only for enabled entries while a remote world is active; no traffic is generated for singleplayer hosts or when F3 is not using supported entries.
+- Sends requests only for entries enabled for the debug overlay while a remote world is active, keeping a fresh snapshot ready before F3 is opened; no traffic is generated for singleplayer hosts or when no supported entry is enabled.
 - Falls back to vanilla behavior when the server does not have the mod, does not pass protocol negotiation, or no fresh snapshot is available.
 - Validates protocol version, section counts, array lengths, and coordinates before using network data.
 
@@ -15,7 +15,7 @@ F3 Server Sync is a Fabric mod that makes integrated-server-only F3 debug inform
 
 | Debug entry ID | Shared data |
 |---|---|
-| `tps` | Uses `Integrated` for an integrated server and the quoted server brand for a dedicated server, followed by smoothed tick time, target tick time, and the `frozen`, `frozen - stepping`, or `sprinting` state. The vanilla `Packets` line is retained. |
+| `tps` | Adds the server's smoothed tick time, target tick time, and `frozen`, `frozen - stepping`, or `sprinting` state to the `Server` line, following the integrated-server TPS entry. The vanilla `Packets` line is retained. |
 | `chunk_generation_stats` | Server-side density-function samples from `NoiseGeneratorSettings.debug_functions`, multi-noise biome climate classifications, and `Blending: Old` when applicable. |
 | `chunk_load_status` | Server-side chunk status grid centered on the requesting player's chunk, rendered with the vanilla loading-screen palette. |
 | `entity_spawn_counts` | Spawnable chunk count and all eight `MobCategory` counts from the server's last spawn state. |
@@ -52,9 +52,10 @@ The mod has no separate configuration file. Enable or disable entries directly t
 
 ### Client
 
-- A client tick handler collects the enabled state of the supported debug entries.
+- A client tick handler collects the enabled state of the supported debug entries. Entries configured to show in the overlay stay subscribed while F3 is closed, so the first frame after opening F3 already uses fresh server data and keeps the same column layout as the integrated path.
+- After the handshake is accepted, entries waiting for their first snapshot show placeholder values in the same groups and positions. The overlay column layout is reset when the handshake is accepted and when the first fresh snapshot arrives, so the final layout matches the integrated path.
 - Before requesting snapshots, the client negotiates the protocol version through the handshake payloads. A rejected handshake, a missing handshake channel, or no response within 5 seconds disables synchronization for that connection, so the client falls back to vanilla.
-- While at least one supported entry is enabled, the client sends a request immediately when the enabled-entry mask, dimension, camera block position, or player chunk changes. If those values are unchanged, it sends at most one request every 4 ticks. A moving camera can therefore produce up to one request per tick; accepted server samples are capped at one per player per 50 ms.
+- While at least one supported entry is enabled, the client sends a request immediately when the enabled-entry mask or dimension changes. While at least one supported entry is actually displayed (an `ALWAYS_ON` entry, or an `IN_OVERLAY` entry while the overlay is open), camera block position or player chunk changes also trigger an immediate request; when those values are unchanged, it sends at most one request every 4 ticks, so a moving camera can produce up to one request per tick. When F3 is closed and only `IN_OVERLAY` entries are configured, it sends at most one prefetch request every 20 ticks. Accepted server samples are capped at one per player per 50 ms.
 - A request contains the client dimension, camera block position, the player's center chunk, and a bitmask of enabled entries.
 - Incoming snapshots are cached per connection and discarded when they are stale, when the dimension changes, or when F3 stops using every supported entry. Heightmap comparisons read both client and server heights at the snapshot's recorded camera position.
 
@@ -138,6 +139,7 @@ f3-server-sync/
 
 - Only the normal release debug path is synchronized. Debug data that requires manual JVM flags is not included: `MC_DEBUG_SHOW_SERVER_DEBUG_VALUES` (server biome, light, and looked-at block/fluid state) and `MC_DEBUG_SHOW_LOCAL_SERVER_ENTITY_HIT_BOXES` (server entity hitboxes).
 - Generic debug fields that already work on remote servers, client-only debug entries, and F3 charts are left to vanilla.
+- Other mods that change how the debug screen is displayed (for example, BetterF3) may not show the data synchronized by this mod.
 - On a LAN host, the host client still uses the vanilla singleplayer path; LAN guests receive snapshots from the host's server-side handler.
 
 ## Security considerations

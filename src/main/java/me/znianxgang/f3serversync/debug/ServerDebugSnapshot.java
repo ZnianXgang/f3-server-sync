@@ -12,7 +12,6 @@ public record ServerDebugSnapshot(
 		BlockPos cameraPos,
 		long centerChunk,
 		int flags,
-		boolean integrated,
 		boolean frozen,
 		boolean steppingForward,
 		boolean sprinting,
